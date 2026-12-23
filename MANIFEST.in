@@ -1,1 +1,2 @@
 recursive-include musicxmlconverter/makams_usuls *.xml *.txt
+recursive-include musicxmlconverter/unittests/fixtures *.json

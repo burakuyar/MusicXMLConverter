@@ -1,5 +1,13 @@
 *.egg-info
-*.pyc
+*.py[cod]
+__pycache__/
 .DS_Store
 .idea/
 .ipynb_checkpoints/
+.venv*/
+venv/
+env/
+.pytest_cache/
+.coverage
+build/
+dist/

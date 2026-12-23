@@ -1,8 +1,8 @@
-numpy<=1.11.0
-lxml==3.6.0
-git+https://github.com/sertansenturk/symbtrdataextractor.git@v2.1.0#egg=symbtrdataextractor
-
-# needed by symbtrdataextractor via github
-git+https://github.com/alastair/python-musicbrainzngs.git@v0.6#egg=musicbrainzngs
-git+https://github.com/sertansenturk/fileoperations_python.git@v1.1.1#egg=fileoperations_python
-git+https://github.com/sertansenturk/makammusicbrainz.git@v1.3.0#egg=makammusicbrainz
+lxml>=3.6.0,<5.1; python_version<'3'
+lxml>=4.9.3; python_version>='3'
+numpy==1.16.6; python_version<'3'
+six>=1.10.0
+networkx<2.3; python_version<'3'
+python-Levenshtein==0.12.2; python_version<'3'
+eyeD3==0.7.11; python_version<'3'
+musicbrainzngs==0.7.1; python_version<'3'

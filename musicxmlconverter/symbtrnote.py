@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+from __future__ import absolute_import, division, print_function
+from ._compat import ensure_text
 
 # koma definitions
 # flats
@@ -101,7 +103,7 @@ class Note(object):
         self.ms = info[8]
         self.LNS = info[9]
         self.velOn = info[10]
-        self.soz1 = info[11].decode('utf-8')
+        self.soz1 = ensure_text(info[11], 'utf-8')
         self.offset = info[12]
 
         if self.kod not in ['35', '51', '53', '54', '55']:
@@ -168,9 +170,12 @@ class Note(object):
         try:
             self.step = self.notaAE[0]
             self.octave = self.notaAE[1]
-        except:
+        except (IndexError, TypeError):
+            sira_txt = ensure_text(str(self.sira))
+            nota_txt = ensure_text(
+                u'' if self.notaAE is None else self.notaAE)
             raise ValueError(u'Pitch at line {0:s} with the value "{1:s}" is '
-                             u'invalid.'.format(self.sira, self.notaAE))
+                             u'invalid.'.format(sira_txt, nota_txt))
 
     def get_note_type(self):
         # print(self.sira, self.kod, "symbtrnote.get_note_type")

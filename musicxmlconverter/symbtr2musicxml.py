@@ -1,10 +1,27 @@
 # -*- coding: utf-8 -*-
-import os
+from __future__ import absolute_import, division, print_function
 import copy
-import symbtrnote
+import io
+import os
+import warnings
 from lxml import etree
-from symbtrdataextractor.dataextractor import DataExtractor
-from symbtrdataextractor.reader.mu2 import Mu2Reader
+from . import symbtrnote
+from ._compat import (
+    compat_title,
+    ensure_native_str,
+    ensure_text,
+    iteritems,
+    string_types,
+)
+
+try:
+    from symbtrdataextractor.dataextractor import DataExtractor
+    from symbtrdataextractor.reader.mu2 import Mu2Reader
+    HAS_SYMBTRDATAEXTRACTOR = True
+except ImportError:
+    DataExtractor = None
+    Mu2Reader = None
+    HAS_SYMBTRDATAEXTRACTOR = False
 
 # koma definitions
 n_natural = 'natural'
@@ -47,6 +64,89 @@ tuplet = 0
 capitals = []
 
 missing_usuls = []
+
+
+def _read_text_lines_with_fallback(filepath):
+    for enc in ('utf-8-sig', 'utf-8', 'cp1254'):
+        try:
+            with io.open(filepath, 'r', encoding=enc) as handle:
+                return handle.read().splitlines()
+        except UnicodeDecodeError:
+            continue
+    with io.open(filepath, 'r', encoding='utf-8', errors='replace') as handle:
+        return handle.read().splitlines()
+
+
+def _read_mu2_header_fallback(mu2path):
+    header = {
+        'makam': {'mu2_name': u''},
+        'usul': {'mu2_name': u'', 'number_of_pulses': 0, 'mertebe': 0},
+        'form': {'mu2_name': u''},
+        'composer': {'mu2_name': u''},
+        'lyricist': {'mu2_name': u''},
+        'title': {'mu2_title': None},
+    }
+    lines = _read_text_lines_with_fallback(mu2path)
+    for line in lines[1:]:
+        if not line:
+            continue
+        row = line.split(u'\t')
+        try:
+            code = int(row[0])
+        except ValueError:
+            break
+        if code < 50 or code >= 64:
+            break
+
+        def col(idx):
+            return row[idx] if idx < len(row) else u''
+
+        if code == 50:
+            header['makam'] = {'mu2_name': col(7)}
+        elif code == 51:
+            pulses = int(col(2)) if col(2) else 0
+            mertebe = int(col(3)) if col(3) else 0
+            header['usul'] = {
+                'mu2_name': col(7),
+                'number_of_pulses': pulses,
+                'mertebe': mertebe,
+            }
+        elif code == 57:
+            header['form'] = {'mu2_name': col(7)}
+        elif code == 58:
+            header['composer'] = {'mu2_name': col(7)}
+        elif code == 59:
+            header['lyricist'] = {'mu2_name': col(7)}
+        elif code == 60:
+            title_val = col(7)
+            header['title'] = {'mu2_title': title_val if title_val else None}
+        elif code == 62:
+            header['genre'] = 'folk' if col(7) == u'E' else 'classical'
+        elif code == 63:
+            header['notation'] = col(7)
+    return header
+
+
+def _extract_explicit_sections_fallback(txtpath):
+    sections = {}
+    lines = _read_text_lines_with_fallback(txtpath)
+    section_lookup = set(s.strip() for s in section_list)
+    for line in lines[1:]:
+        if not line:
+            continue
+        cols = line.split(u'\t')
+        if len(cols) < 12:
+            continue
+        sira_raw, kod_raw, soz_raw = cols[0], cols[1], cols[11]
+        if kod_raw in ('35', '50', '51', '53', '54', '55'):
+            continue
+        label = soz_raw.strip()
+        if label in section_lookup:
+            try:
+                sections[int(sira_raw)] = label
+            except ValueError:
+                continue
+    return sections
 
 
 def get_note_type(n_type, pay, payda):
@@ -117,36 +217,24 @@ def get_usul(usul):
     beat_type = []
     accents = []
 
-    f = open(fpath)
+    with io.open(fpath, 'r', encoding='cp1254') as handle:
+        for temp_line in handle:
+            if not temp_line.strip():
+                continue
+            parts = temp_line.split(u'\t')
+            if len(parts) < 5:
+                continue
+            parts.reverse()
 
-    while 1:
-        temp_line = f.readline()
+            usul_id.append(parts.pop())
+            usul_name.append(parts.pop())
+            num_beats.append(parts.pop())
+            beat_type.append(parts.pop())
+            accents.append(parts.pop())
 
-        if len(temp_line) == 0:
-            break
-        else:
-            temp_line = temp_line.split('\t')
-            temp_line.reverse()
-
-            usul_id.append(temp_line.pop())
-            usul_name.append(temp_line.pop())
-            num_beats.append(temp_line.pop())
-            beat_type.append(temp_line.pop())
-            accents.append(temp_line.pop())
-
-    f.close()
-    # eof filepath read
-    '''
-    print(usulID[usulID.index(usul)])
-    print(usulName)
-    print(nofBeats[usulID.index(usul)])
-    print(beatType[usulID.index(usul)])
-    print(accents)
-    print(len(usulID),len(usulName),len(nofBeats),len(beatType),len(accents))
-    '''
-
-    return int(num_beats[usul_id.index(usul)]), int(
-        beat_type[usul_id.index(usul)])
+    target = ensure_text(usul)
+    idx = usul_id.index(target)
+    return int(num_beats[idx]), int(beat_type[idx])
 
 
 def get_accidental_name(alter):
@@ -186,7 +274,7 @@ def get_key_signature(piecemakam, keysig):
         try:
             key_signature.append((makam_tree.xpath(
                 xpression + 'Donanim-' + str(i), makam=makam_))[0].text)
-            for key, value in solfege_letter_dict.iteritems():
+            for key, value in iteritems(solfege_letter_dict):
                 key_signature[-1] = key_signature[-1].replace(key, value)
         except IndexError:  # end of the accidentals in the key signature
             continue
@@ -213,14 +301,19 @@ def get_key_signature(piecemakam, keysig):
 
 class SymbTrScore(object):
     def __init__(self, txtpath, mu2path, symbtrname='', mbid_url='',
-                 verbose=None):
+                 verbose=None, mu2_metadata=None, sections=None):
         self.txtpath = txtpath  # filepath for the txt score
         self.mu2path = mu2path  # filepath for the mu2 score; used for
         # obtaining the metadata from its header
 
         # musicbrainz unique identifier
-        self.mbid_url = [mbid_url] if isinstance(mbid_url, basestring) else \
-            mbid_url
+        if isinstance(mbid_url, string_types):
+            self.mbid_url = [mbid_url]
+        else:
+            self.mbid_url = mbid_url
+
+        self._injected_mu2_metadata = mu2_metadata
+        self._injected_sections = sections
 
         self.siraintervals = []
 
@@ -279,26 +372,39 @@ class SymbTrScore(object):
 
     def printnotes(self):
         for e in self.notes:
-            # pass
             print(vars(e))
 
     def sectionextractor(self):
-        extractor = DataExtractor(
-            extract_all_labels=True, print_warnings=False)
-        data, is_data_valid = extractor.extract(
-            self.txtpath, symbtr_name=self.symbtrname)
+        if self._injected_mu2_metadata is not None:
+            mu2_header = self._injected_mu2_metadata
+        elif HAS_SYMBTRDATAEXTRACTOR:
+            mu2_header, _, _ = Mu2Reader.read_header(
+                self.mu2path, symbtr_name=self.symbtrname)
+        else:
+            mu2_header = _read_mu2_header_fallback(self.mu2path)
 
-        mu2_header, header_row, is_header_valid = \
-            Mu2Reader.read_header(self.mu2path, symbtr_name=self.symbtrname)
-
-        # data = extractor.merge(txtdata, Mu2header)
-        for item in data['sections']:
-            self.sectionsextracted[item['start_note']] = item['name']
+        if self._injected_sections is not None:
+            for start_key, sec_name in iteritems(self._injected_sections):
+                self.sectionsextracted[int(start_key)] = ensure_text(sec_name)
+        elif HAS_SYMBTRDATAEXTRACTOR:
+            extractor = DataExtractor(
+                extract_all_labels=True, print_warnings=False)
+            data, _ = extractor.extract(
+                self.txtpath, symbtr_name=self.symbtrname)
+            for item in data['sections']:
+                self.sectionsextracted[item['start_note']] = item['name']
+        else:
+            warnings.warn(
+                'symbtrdataextractor is not installed; falling back to '
+                'built-in .mu2 header reader and explicit section labels.',
+                ImportWarning)
+            self.sectionsextracted.update(
+                _extract_explicit_sections_fallback(self.txtpath))
 
         mu2title = mu2_header['title']['mu2_title']
         if mu2title is None:
-            mu2title = (mu2_header['makam']['mu2_name'] +
-                        mu2_header['usul']['mu2_name'])
+            mu2title = (mu2_header['makam']['mu2_name']
+                        + mu2_header['usul']['mu2_name'])
 
         mu2composer = mu2_header['composer']['mu2_name']
         mu2lyricist = mu2_header['lyricist']['mu2_name']
@@ -317,7 +423,7 @@ class SymbTrScore(object):
         usul = finfo[2]
 
         composer = finfo[4]
-        composer = composer.replace('_', ' ').title()
+        composer = compat_title(composer.replace('_', ' '))
 
         mu2header, mu2composer, mu2lyricist, mu2beatnumber, mu2beattype, \
             name = self.sectionextractor()
@@ -329,47 +435,44 @@ class SymbTrScore(object):
                 mu2lyricist, mu2beatnumber, mu2beattype, notecount)
 
     def readsymbtrlines(self):
-        global kodlist, koddict
+        global kodlist
 
-        # read operation
-        f = open(self.txtpath)
-        f.readline()
-        while 1:
-            temp_line = f.readline()  # column headers line
-            if len(temp_line) == 0:
-                break
-            else:
-                temp_line = temp_line.split('\t')
-                # NOTE CLASS
+        with io.open(self.txtpath, 'r', encoding='utf-8') as handle:
+            handle.readline()  # column headers line
+            while True:
+                temp_line = handle.readline()
+                if len(temp_line) == 0:
+                    break
+                cols = temp_line.split(u'\t')
                 self.notes.append(
-                    symbtrnote.Note(temp_line, verbose=self.verbose))
+                    symbtrnote.Note(cols, verbose=self.verbose))
 
                 if self.notes[-1].kod not in ['51']:
-                    if self.notes[-1].pay in ['5', '10']:  # seperating notes
+                    if self.notes[-1].pay in ['5', '10']:  # separating notes
                         temppay = int(self.notes[-1].pay)
 
                         del self.notes[-1]
-                        firstpart = temppay * 2 / 5
+                        firstpart = (temppay * 2) // 5
                         lastpart = temppay - firstpart
 
-                        temp_line[6] = str(firstpart)
+                        cols[6] = str(firstpart)
                         self.notes.append(symbtrnote.Note(
-                            temp_line, verbose=self.verbose))
-                        temp_line[6] = str(lastpart)
-                        temp_line[11] = '_'
+                            cols, verbose=self.verbose))
+                        cols[6] = str(lastpart)
+                        cols[11] = u'_'
                         self.notes.append(symbtrnote.Note(
-                            temp_line, verbose=self.verbose))
+                            cols, verbose=self.verbose))
                     elif self.notes[-1].pay in ['9', '11']:
                         temppay = int(self.notes[-1].pay)
                         del self.notes[-1]
 
-                        temp_line[6] = str(3)
+                        cols[6] = str(3)
                         self.notes.append(symbtrnote.Note(
-                            temp_line, verbose=self.verbose))
-                        temp_line[6] = str(temppay - 3)
-                        temp_line[11] = '_'
+                            cols, verbose=self.verbose))
+                        cols[6] = str(temppay - 3)
+                        cols[11] = u'_'
                         self.notes.append(symbtrnote.Note(
-                            temp_line, verbose=self.verbose))
+                            cols, verbose=self.verbose))
 
                 # removing rests with 0 duration
                 if self.notes[-1].rest == 1 and self.notes[-1].pay == '0':
@@ -377,7 +480,6 @@ class SymbTrScore(object):
                         print("Warning! Note deleted. Rest with Pay:0. Sira:",
                               self.notes[-1].sira)
                     del self.notes[-1]
-                # DONE READING
 
                 lastnote = self.notes[-1]
                 if lastnote.graceerror == 1 and self.verbose:
@@ -396,21 +498,19 @@ class SymbTrScore(object):
         if '53' in self.scorenotes:
             self.phraseboundaryinfo = 1
 
-        f.close()
-
     def symbtrtempo(self, pay1, ms1, payda1, pay2, ms2, payda2):
         try:
-            bpm = 60000 * 4 * int(pay1) / (int(ms1) * int(payda1))
+            bpm = (60000 * 4 * int(pay1)) // (int(ms1) * int(payda1))
         except ZeroDivisionError:
-            bpm = 60000 * 4 * int(pay2) / (int(ms2) * int(payda2))
+            bpm = (60000 * 4 * int(pay2)) // (int(ms2) * int(payda2))
         self.tempo = bpm
         return bpm
 
     @staticmethod
     def addwordinfo(xmllyric, templyric, word, e):
         # lyrics word information
-        if (len(templyric) > 0 and templyric != "." and
-                templyric not in section_list):
+        if (len(templyric) > 0 and templyric != u"."
+                and templyric not in section_list):
             syllabic = etree.SubElement(xmllyric, 'syllabic')
             if e.syllabic is not None and word == 1:
                 syllabic.text = "end"
@@ -428,7 +528,7 @@ class SymbTrScore(object):
 
     @staticmethod
     def addduration(num_divs, xmlduration, e):
-        temp_duration = int(num_divs * 4 * int(e.pay) / int(e.payda))
+        temp_duration = int((num_divs * 4 * int(e.pay)) // int(e.payda))
         xmlduration.text = str(temp_duration)
 
         return temp_duration  # duration calculation	UNIVERSAL
@@ -438,13 +538,6 @@ class SymbTrScore(object):
             # accidental XML create
             accidental = etree.SubElement(xmlnote, 'accidental')
             accidental.text = e.accidental
-            '''
-            alter = etree.SubElement(pitch, 'alter')
-            if int(acc) > 0:
-                alter.text = '1'
-            else:
-                alter.text = '-1'
-            '''
             self.addalter(xmlpitch, e)
 
     @staticmethod
@@ -455,7 +548,7 @@ class SymbTrScore(object):
 
     def adddot(self, xmlnote, e):
         # adding dots
-        for i in range(0, e.dot):
+        for _ in range(0, e.dot):
             etree.SubElement(xmlnote, 'dot')
             if self.verbose:
                 print("DOT ADDED", e.sira)
@@ -490,7 +583,6 @@ class SymbTrScore(object):
         elif tuplet == 3:
             tupletstop = etree.SubElement(xmlnotat, 'tuplet')
             tupletstop.set('type', 'stop')
-            # tupl.set('bracket', 'yes')
             tuplet = 0
             if self.verbose:
                 print("Tuplet sequence:", self.tupletseq)
@@ -516,7 +608,6 @@ class SymbTrScore(object):
             notat = etree.SubElement(note, 'notations')
             tupletstop = etree.SubElement(notat, 'tuplet')
             tupletstop.set('type', 'stop')
-            # tupl.set('bracket', 'yes')
             tuplet = 0
 
     def addtremolo(self, xmlnotations, e):
@@ -580,7 +671,6 @@ class SymbTrScore(object):
 
         if e.mordentlower == 1:
             self.addlowermordent(xmlmordent)
-            # pass
 
         if self.verbose:
             print("Mordent added.", e.sira, e.kod)
@@ -592,7 +682,6 @@ class SymbTrScore(object):
 
         if e.mordentlower == 1:
             self.addlowermordent(xmlinvertedmordent)
-            # pass
 
         if self.verbose:
             print("Inverted Mordent added.", e.sira, e.kod)
@@ -631,9 +720,10 @@ class SymbTrScore(object):
         tempo = self.symbtrtempo(
             self.notes[tempindex + 1].pay,
             float(self.notes[tempindex + 1].ms) - float(e.ms),
-            self.notes[tempindex + 1].payda, self.notes[tempindex + 2].pay,
-            float(self.notes[tempindex + 2].ms) -
-            float(self.notes[tempindex + 1].ms),
+            self.notes[tempindex + 1].payda,
+            self.notes[tempindex + 2].pay,
+            (float(self.notes[tempindex + 2].ms)
+             - float(self.notes[tempindex + 1].ms)),
             self.notes[tempindex + 2].payda)
 
         xmlmetronome = etree.SubElement(direction_type, 'metronome')
@@ -646,7 +736,7 @@ class SymbTrScore(object):
         words = etree.SubElement(direction_type, 'words')
         words.set('default-y', '35')
         if e.lyric:
-            words.text = 'Usul: ' + e.lyric.title()
+            words.text = u'Usul: ' + compat_title(e.lyric)
 
         sound = etree.SubElement(direction, 'sound')
         sound.set('tempo', str(tempo))
@@ -665,7 +755,6 @@ class SymbTrScore(object):
 
     @staticmethod
     def countcapitals(string):
-        global capitals
         if string.isupper():
             capitals.append(string)
 
@@ -674,6 +763,8 @@ class SymbTrScore(object):
             self.verbose = verbose
 
         outkoddict = dict((e, 0) for e in kodlist)
+        for default_kod in ('8', '9', '10'):
+            outkoddict.setdefault(default_kod, 0)
         global tuplet
         tuplet = 0
 
@@ -685,7 +776,7 @@ class SymbTrScore(object):
         # work-title
         work = etree.SubElement(self.score, 'work')
         work_title = etree.SubElement(work, 'work-title')
-        work_title.text = self.name.title()
+        work_title.text = compat_title(self.name)
 
         # identification
         xmlidentification = etree.SubElement(self.score, 'identification')
@@ -727,16 +818,14 @@ class SymbTrScore(object):
 
         # part1 measure1
         measure.append(etree.SubElement(p1, 'measure'))
-        measure[-1].set('number', str(i) + measuredelim +
-                        str(subdivisioncounter))
+        measure[-1].set(
+            'number', str(i) + measuredelim + str(subdivisioncounter))
 
         # 1st measure direction: usul and makam info
         # tempo(metronome)
         direction = etree.SubElement(measure[-1], 'direction')
         direction.set('placement', 'above')
         direction_type = etree.SubElement(direction, 'direction-type')
-
-        # usul and makam info
 
         # tempo info
         tempo = self.symbtrtempo(
@@ -755,9 +844,11 @@ class SymbTrScore(object):
         words.set('default-y', '35')
         # add a space in the end, because metronome will be rendered right next
         # to this text
-        words.text = 'Makam: ' + self.mu2header['makam']['mu2_name'] + \
-                     ', Form: ' + self.mu2header['form']['mu2_name'] + \
-                     ', Usul: ' + self.mu2header['usul']['mu2_name'] + ' '
+        words.text = (
+            u'Makam: ' + ensure_text(self.mu2header['makam']['mu2_name'])
+            + u', Form: ' + ensure_text(self.mu2header['form']['mu2_name'])
+            + u', Usul: ' + ensure_text(self.mu2header['usul']['mu2_name'])
+            + u' ')
 
         sound = etree.SubElement(direction, 'sound')
         sound.set('tempo', str(tempo))
@@ -767,19 +858,19 @@ class SymbTrScore(object):
             temp_num_beats = self.mu2beatnumber
             temp_beat_type = self.mu2beattype
 
-            measure_len = (temp_num_beats * num_divs *
-                           4 / float(temp_beat_type))
+            measure_len = (temp_num_beats * num_divs
+                           * 4 / float(temp_beat_type))
 
             if temp_num_beats >= 20:
                 if temp_num_beats % 4 == 0:
                     self.subdivisionthreshold = \
-                        measure_len / (temp_num_beats / 4)
+                        measure_len / (temp_num_beats // 4)
                 elif temp_num_beats % 2 == 0:
                     self.subdivisionthreshold = \
-                        measure_len / (temp_num_beats / 2)
+                        measure_len / (temp_num_beats // 2)
                 elif temp_num_beats % 3 == 0:
                     self.subdivisionthreshold = \
-                        measure_len / (temp_num_beats / 3)
+                        measure_len / (temp_num_beats // 3)
 
             if self.verbose:
                 print("After long usul check:", measure_len,
@@ -809,14 +900,9 @@ class SymbTrScore(object):
             beat_type.text = str(temp_beat_type)
 
         # LOOP FOR NOTES
-        # notes
         word = 0
-        # sentence = 0
-        # tempsection = 0
-        # graceflag = 0
         tempatts = ""
         startindex = None
-        # tempmeasurehead = measure[-1]
 
         if self.phraseboundaryinfo == 1:
             xmlgrouping = etree.SubElement(measure[-1], 'grouping')
@@ -838,8 +924,8 @@ class SymbTrScore(object):
                 # note UNIVERSAL
                 xmlnote = etree.SubElement(measure[-1], 'note')
                 self.symbt2xmldict[e.sira] = xmlnote
-                xmlnote.append(etree.Comment('symbtr_txt_note_index ' +
-                                             e.sira))
+                xmlnote.append(
+                    etree.Comment('symbtr_txt_note_index ' + e.sira))
 
                 # kods cannot mapped to musicxml
                 if e.littlenote == 1:
@@ -861,8 +947,6 @@ class SymbTrScore(object):
                 elif e.pregrace == 1:
                     outkoddict['10'] += 1
                     self.xmlgraceslurflag = 2
-                else:
-                    pass
 
                 if e.rest == 0:
                     outkoddict['9'] += 1
@@ -966,7 +1050,6 @@ class SymbTrScore(object):
                 # section information
                 # instrumental pieces and pieces with section keywords
                 if int(tempsira) in self.sectionsextracted.keys():
-                    # self.setsection(tempmeasurehead, xmllyric, templyric)
                     tempsection = self.sectionsextracted[int(tempsira)]
                     xmllyric.set('name', tempsection)
                     self.sections.append(tempsection)
@@ -977,22 +1060,24 @@ class SymbTrScore(object):
                     subdivisioncounter = 0
                     i = int(i + 1)
                     measure.append(etree.SubElement(p1, 'measure'))
-                    measure[-1].set('number', str(i) + measuredelim +
-                                    str(subdivisioncounter))
+                    measure[-1].set(
+                        'number',
+                        str(i) + measuredelim + str(subdivisioncounter))
                     tempatts = etree.SubElement(measure[-1], 'attributes')
                     measure_sum = 0
 
                     self.siraintervals.append({"start": startindex,
                                                "end": tempsira})
                     startindex = None
-                    # eof notes
                 # disabled temporarily
-                elif self.subdivisionthreshold != 0 and measure_sum % \
-                        self.subdivisionthreshold == 0 and 0:
+                elif (self.subdivisionthreshold != 0
+                        and measure_sum % self.subdivisionthreshold == 0
+                        and 0):
                     subdivisioncounter += 1
                     measure.append(etree.SubElement(p1, 'measure'))
-                    measure[-1].set('number', str(i) + measuredelim +
-                                    str(subdivisioncounter))
+                    measure[-1].set(
+                        'number',
+                        str(i) + measuredelim + str(subdivisioncounter))
                     tempatts = etree.SubElement(measure[-1], 'attributes')
 
                     xmlbarline = etree.SubElement(measure[-1], 'barline')
@@ -1031,16 +1116,6 @@ class SymbTrScore(object):
                     tempatts = xmeasure.find('attributes')
                     tempatts.clear()
 
-                # this part will be active after musescore supports measure
-                # repetition
-                '''
-                xmlmeasurestyle = etree.SubElement(tempatts, 'measure-style')
-                xmlmeasurerepeat = etree.SubElement(xmlmeasurestyle,
-                                                    'measure-repeat')
-                xmlmeasurerepeat.set('type', 'start')
-                xmlmeasurerepeat.text = '1'
-                '''
-
                 p1.append(xmeasure)  # add copied measure to the score
                 measure[-1] = xmeasure
 
@@ -1075,19 +1150,22 @@ class SymbTrScore(object):
 
         return self.getxmlstr()
 
-    def getxmlstr(self):
-        temp_doctype = '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD ' \
-                       'MusicXML 3.0 Partwise//EN" ' \
-                       '"http://www.musicxml.org/dtds/partwise.dtd">'
+    def getxmlbytes(self):
+        temp_doctype = (
+            '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD '
+            'MusicXML 3.0 Partwise//EN" '
+            '"http://www.musicxml.org/dtds/partwise.dtd">')
         return etree.tostring(
             self.score, pretty_print=True, xml_declaration=True,
             encoding="UTF-8", standalone=False,
             doctype=temp_doctype)
 
+    def getxmlstr(self):
+        return ensure_native_str(self.getxmlbytes())
+
     def get_measure_bounds(self):
         return self.siraintervals
 
     def writexml(self, outpath):
-        f = open(outpath, 'wb')
-        f.write(self.getxmlstr())
-        f.close()
+        with open(outpath, 'wb') as handle:
+            handle.write(self.getxmlbytes())

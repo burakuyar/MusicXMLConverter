@@ -1,0 +1,14 @@
+services:
+  test-py27:
+    build:
+      context: .
+      target: py27
+    image: musicxmlconverter:py27
+    command: pytest -v musicxmlconverter/unittests
+
+  test-py312:
+    build:
+      context: .
+      target: py312
+    image: musicxmlconverter:py312
+    command: pytest -v musicxmlconverter/unittests
