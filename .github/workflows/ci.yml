@@ -15,8 +15,8 @@ jobs:
       matrix:
         python-version: ["3.9", "3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install package and test tools
@@ -33,7 +33,7 @@ jobs:
     name: Python 2.7 (Docker) & Py2/Py3 XML Parity
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build Python 2.7 and Python 3.12 test images
         run: |
           docker build --target py27 -t musicxmlconverter:py27 .
