@@ -9,7 +9,7 @@ on:
 jobs:
   python3:
     name: Python ${{ matrix.python-version }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -31,7 +31,7 @@ jobs:
 
   python27-docker-and-parity:
     name: Python 2.7 (Docker) & Py2/Py3 XML Parity
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Build Python 2.7 and Python 3.12 test images
