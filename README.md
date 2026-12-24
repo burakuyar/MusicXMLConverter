@@ -45,20 +45,17 @@ pip install -r requirements
 pip install -e .
 ```
 
-### Python 2.7 (Full Legacy `symbtrdataextractor` Pipeline)
-
-To include heuristic `VOCAL_SECTION` inference via `symbtrdataextractor` on Python 2.7:
+### Python 2.7 (unchanged behaviour: `symbtrdataextractor` is required)
 
 ```bash
 virtualenv -p python2.7 .venv-py27
 source .venv-py27/bin/activate
 pip install -r requirements
-pip install --no-deps \
-  git+https://github.com/sertansenturk/fileoperations_python.git@v1.1.1 \
-  git+https://github.com/sertansenturk/makammusicbrainz.git@v1.3.0 \
-  git+https://github.com/sertansenturk/symbtrdataextractor.git@v2.1.0
+pip install --no-deps -r requirements-py27-legacy.txt
 pip install --no-deps -e .
 ```
+
+On Python 2.7 `symbtrdataextractor` is a hard dependency, exactly as in previous releases (importing the package fails without it).
 
 ## Testing (Local & Docker Matrix)
 

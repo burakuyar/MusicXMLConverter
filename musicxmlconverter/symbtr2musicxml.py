@@ -7,10 +7,12 @@ import warnings
 from lxml import etree
 from . import symbtrnote
 from ._compat import (
+    PY2,
     compat_title,
     ensure_native_str,
     ensure_text,
     iteritems,
+    open_score_txt,
     string_types,
 )
 
@@ -19,6 +21,10 @@ try:
     from symbtrdataextractor.reader.mu2 import Mu2Reader
     HAS_SYMBTRDATAEXTRACTOR = True
 except ImportError:
+    if PY2:
+        # Python 2 behaviour is unchanged: symbtrdataextractor is a hard
+        # requirement (see requirements-py27-legacy.txt).
+        raise
     DataExtractor = None
     Mu2Reader = None
     HAS_SYMBTRDATAEXTRACTOR = False
@@ -437,13 +443,13 @@ class SymbTrScore(object):
     def readsymbtrlines(self):
         global kodlist
 
-        with io.open(self.txtpath, 'r', encoding='utf-8') as handle:
+        with open_score_txt(self.txtpath) as handle:
             handle.readline()  # column headers line
             while True:
                 temp_line = handle.readline()
                 if len(temp_line) == 0:
                     break
-                cols = temp_line.split(u'\t')
+                cols = temp_line.split('\t')
                 self.notes.append(
                     symbtrnote.Note(cols, verbose=self.verbose))
 
@@ -459,7 +465,7 @@ class SymbTrScore(object):
                         self.notes.append(symbtrnote.Note(
                             cols, verbose=self.verbose))
                         cols[6] = str(lastpart)
-                        cols[11] = u'_'
+                        cols[11] = '_'
                         self.notes.append(symbtrnote.Note(
                             cols, verbose=self.verbose))
                     elif self.notes[-1].pay in ['9', '11']:
@@ -470,7 +476,7 @@ class SymbTrScore(object):
                         self.notes.append(symbtrnote.Note(
                             cols, verbose=self.verbose))
                         cols[6] = str(temppay - 3)
-                        cols[11] = u'_'
+                        cols[11] = '_'
                         self.notes.append(symbtrnote.Note(
                             cols, verbose=self.verbose))
 

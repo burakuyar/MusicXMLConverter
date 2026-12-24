@@ -35,7 +35,21 @@ def ensure_native_str(utf8_bytes):
 
 
 def compat_title(text):
-    # Python 3 str.title() expands Turkish U+0130 ('İ') inside words to
+    # Python 2: keep the legacy behaviour exactly (bytes.title() for native
+    # byte strings, unicode.title() for unicode) so attribute types and values
+    # are unchanged.
+    # Python 3: str.title() expands Turkish U+0130 ('İ') inside words to
     # 'i' + U+0307 (combining dot above), whereas Python 2 unicode.title()
     # produced plain 'i'. Normalize for deterministic Py2/Py3 XML parity.
+    if PY2 and isinstance(text, binary_type):
+        return text.title()
     return ensure_text(text).title().replace(u'i\u0307', u'i')
+
+
+def open_score_txt(path):
+    # Python 2 historically read the SymbTr txt as raw bytes (decoded per
+    # field later); keep that. Python 3 needs explicit UTF-8 text decoding.
+    if PY2:
+        return open(path)
+    import io
+    return io.open(path, 'r', encoding='utf-8')
