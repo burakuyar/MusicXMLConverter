@@ -16,7 +16,7 @@ setup(
     packages=find_packages(),
     install_requires=[
         "numpy>=1.9.0; python_version<'3'",
-        "lxml>=3.6.0; python_version<'3'",
+        "lxml>=3.6.0,<5.1; python_version<'3'",
         "lxml>=4.9.3; python_version>='3'",
     ],
     python_requires=(

@@ -403,7 +403,7 @@ class SymbTrScore(object):
             warnings.warn(
                 'symbtrdataextractor is not installed; falling back to '
                 'built-in .mu2 header reader and explicit section labels.',
-                ImportWarning)
+                UserWarning)
             self.sectionsextracted.update(
                 _extract_explicit_sections_fallback(self.txtpath))
 

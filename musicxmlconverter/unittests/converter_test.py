@@ -69,7 +69,7 @@ def test_fallback_without_symbtrdataextractor():
             piece = SymbTrScore(txtpath, mu2path, mbid_url=[MBID_URL])
             xmlstr = piece.convertsymbtr2xml()
 
-        assert any(issubclass(w.category, ImportWarning) for w in caught)
+        assert any(issubclass(w.category, UserWarning) for w in caught)
         doc = etree.fromstring(piece.getxmlbytes())
         assert doc.findtext('.//work-title') == u'Dalda Çıkmış Bir Elma'
         assert doc.findtext('.//attributes/time/beats') == '4'
@@ -173,7 +173,7 @@ def test_ornaments_splits_tuplets_repeats_and_groupings():
         try:
             symbtr2musicxml.HAS_SYMBTRDATAEXTRACTOR = False
             with warnings.catch_warnings():
-                warnings.simplefilter('ignore', ImportWarning)
+                warnings.simplefilter('ignore', UserWarning)
                 piece = SymbTrScore(txtpath, mu2path, verbose=False)
                 piece.convertsymbtr2xml()
                 piece.writexml(outxml)
@@ -217,7 +217,7 @@ def test_serbest_long_usul_cp1254_and_title():
                 'makam': {'mu2_name': u'Rast'},
                 'form': {'mu2_name': u'Taksim'},
                 'usul': {
-                    'mu2_name': ensure_title(usul_slug),
+                    'mu2_name': compat_title(usul_slug),
                     'number_of_pulses': pulses,
                     'mertebe': mertebe,
                 },
@@ -247,10 +247,6 @@ def test_serbest_long_usul_cp1254_and_title():
                 assert piece.subdivisionthreshold > 0
     finally:
         shutil.rmtree(tmpdir)
-
-
-def ensure_title(val):
-    return compat_title(val)
 
 
 def test_demo_notebook_cells_compile():
