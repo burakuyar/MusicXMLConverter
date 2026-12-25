@@ -1,0 +1,56 @@
+{
+  "mu2header": {
+    "composer": {
+      "mu2_name": "(Anonim)"
+    },
+    "form": {
+      "mu2_name": "T\u00fcrk\u00fc"
+    },
+    "lyricist": {
+      "mu2_name": "[Anonim]"
+    },
+    "makam": {
+      "mu2_name": "K\u00fcrd\u00ee"
+    },
+    "title": {
+      "mu2_title": "Dalda \u00c7\u0131km\u0131\u015f Bir Elma"
+    },
+    "usul": {
+      "mertebe": 4,
+      "mu2_name": "Sofyan",
+      "number_of_pulses": 4
+    }
+  },
+  "sectionsextracted": {
+    "2": "ARANA\u011eME",
+    "23": "ARANA\u011eME",
+    "89": "VOCAL_SECTION",
+    "100": "VOCAL_SECTION",
+    "115": "VOCAL_SECTION",
+    "130": "VOCAL_SECTION",
+    "145": "VOCAL_SECTION",
+    "164": "VOCAL_SECTION",
+    "170": "VOCAL_SECTION",
+    "176": "VOCAL_SECTION",
+    "182": "VOCAL_SECTION",
+    "188": "VOCAL_SECTION",
+    "202": "VOCAL_SECTION",
+    "218": "VOCAL_SECTION",
+    "232": "VOCAL_SECTION",
+    "248": "ARANA\u011eME",
+    "269": "ARANA\u011eME",
+    "335": "VOCAL_SECTION",
+    "346": "VOCAL_SECTION",
+    "361": "VOCAL_SECTION",
+    "376": "VOCAL_SECTION",
+    "391": "VOCAL_SECTION",
+    "410": "VOCAL_SECTION",
+    "416": "VOCAL_SECTION",
+    "422": "VOCAL_SECTION",
+    "428": "VOCAL_SECTION",
+    "434": "VOCAL_SECTION",
+    "448": "VOCAL_SECTION",
+    "464": "VOCAL_SECTION",
+    "478": "VOCAL_SECTION"
+  }
+}

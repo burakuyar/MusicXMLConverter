@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  python3:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package and test tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements pytest pytest-cov flake8
+          pip install -e .
+      - name: Lint with flake8
+        run: flake8 musicxmlconverter
+      - name: Run unit tests with coverage
+        run: pytest -v --cov=musicxmlconverter musicxmlconverter/unittests
+
+  python27-docker-and-parity:
+    name: Python 2.7 (Docker) & Py2/Py3 XML Parity
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build Python 2.7 and Python 3.12 test images
+        run: |
+          docker build --target py27 -t musicxmlconverter:py27 .
+          docker build --target py312 -t musicxmlconverter:py312 .
+      - name: Lint and test inside Python 2.7 container
+        run: |
+          docker run --rm musicxmlconverter:py27 flake8 musicxmlconverter
+          docker run --rm musicxmlconverter:py27 pytest -v musicxmlconverter/unittests
+          docker run --rm musicxmlconverter:py27 nosetests musicxmlconverter/unittests/converter_test.py
+      - name: Lint and test inside Python 3.12 container
+        run: |
+          docker run --rm musicxmlconverter:py312 flake8 musicxmlconverter
+          docker run --rm musicxmlconverter:py312 pytest -v musicxmlconverter/unittests

@@ -1,6 +1,6 @@
 # MusicXMLConverter
 
-Tools to generate MusicXML scores from [SymbTr](https://github.com/MTG/SymbTr) txt and mu2 files.
+Tools to generate MusicXML scores from [SymbTr](https://github.com/MTG/SymbTr) `txt` and `mu2` files. Supports **Python 2.7** and **Python 3.8+**.
 
 ## Usage
 
@@ -34,19 +34,43 @@ You can refer to [demo.ipynb](https://github.com/burakuyar/MusicXMLConverter/blo
 
 ## Installation
 
-If you want to install musicxmlconverter, it is recommended to install musicxmlconverter and its dependencies into a virtualenv. In the terminal, do the following:
-```
-virtualenv env
-source env/bin/activate
-python setup.py install
-```
-If you want to be able to edit files and have the changes be reflected, then install musicxmlconverter like this instead:
-```
+### Python 3 (3.8+)
+
+Core conversion requires only `lxml` (when `symbtrdataextractor` is not installed, `SymbTrScore` automatically falls back to its built-in `.mu2` header reader and explicit section-label detector):
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements
 pip install -e .
 ```
-Now you can install the rest of the dependencies:
-```
+
+### Python 2.7 (unchanged behaviour: `symbtrdataextractor` is required)
+
+```bash
+virtualenv -p python2.7 .venv-py27
+source .venv-py27/bin/activate
 pip install -r requirements
+pip install --no-deps -r requirements-py27-legacy.txt
+pip install --no-deps -e .
+```
+
+On Python 2.7 `symbtrdataextractor` is a hard dependency, exactly as in previous releases (importing the package fails without it).
+
+## Testing (Local & Docker Matrix)
+
+Run unit tests and `flake8` across both **Python 2.7** and **Python 3.12** via Docker:
+
+```bash
+docker compose run --rm test-py27
+docker compose run --rm test-py312
+```
+
+Or directly inside an active virtual environment:
+
+```bash
+pytest -v musicxmlconverter/unittests
+flake8 musicxmlconverter
 ```
 
 ## Authors

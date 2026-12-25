@@ -1,0 +1,13 @@
+# Python 2.7 only: the legacy CompMusic packages required by the original
+# requirements file. SymbTrScore on Python 2 imports symbtrdataextractor
+# exactly as before (hard dependency).
+#
+# Install WITHOUT dependency resolution, after `pip install -r requirements`:
+#
+#   pip install --no-deps -r requirements-py27-legacy.txt
+#
+# (--no-deps is needed because makammusicbrainz@v1.3.0 pins eyeD3==0.7.9,
+# which was removed from PyPI; requirements pins eyeD3==0.7.11 instead.)
+git+https://github.com/sertansenturk/symbtrdataextractor.git@v2.1.0#egg=symbtrdataextractor
+git+https://github.com/sertansenturk/fileoperations_python.git@v1.1.1#egg=fileoperations_python
+git+https://github.com/sertansenturk/makammusicbrainz.git@v1.3.0#egg=makammusicbrainz
